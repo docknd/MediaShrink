@@ -73,6 +73,8 @@ fun MainScreen() {
         selected = uris
         results = emptyList()
         failures = emptyList()
+        comparisonSource = null
+        comparisonOutput = null
         completed = 0
         preview = null
         status = if (uris.isEmpty()) "No images selected." else "${uris.size} image(s) selected. Adjust quality and start the batch."
@@ -185,6 +187,8 @@ fun MainScreen() {
                         completed = 0
                         results = emptyList()
                         failures = emptyList()
+                        comparisonSource = null
+                        comparisonOutput = null
                         status = "Preparing batch…"
                         scope.launch {
                             val successful = mutableListOf<BatchItemResult>()
