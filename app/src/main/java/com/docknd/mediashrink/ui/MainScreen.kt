@@ -168,7 +168,7 @@ fun MainScreen() {
                     onValueChange = { quality = it.toInt() },
                     onValueChangeFinished = { preferences.edit().putInt("quality", quality).apply() },
                     valueRange = 10f..100f,
-                    enabled = !busy
+                    enabled = !busy && outputFormat != OutputFormat.PNG
                 )
                 Text("Maximum image dimension: $maxDimension px", fontWeight = FontWeight.SemiBold)
                 Slider(
@@ -222,7 +222,8 @@ fun MainScreen() {
                                                 result.uri.toString(),
                                                 result.originalBytes,
                                                 result.compressedBytes,
-                                                System.currentTimeMillis()
+                                                System.currentTimeMillis(),
+                                                result.mimeType
                                             )
                                         )
                                     } catch (error: Exception) {
