@@ -37,6 +37,7 @@ import java.text.DateFormat
 import java.util.Date
 
 private data class BatchItemResult(
+    val position: Int,
     val sourceUri: Uri,
     val outputUri: Uri,
     val originalBytes: Long,
@@ -204,7 +205,7 @@ fun MainScreen() {
                                                 }
                                             }
                                         }
-                                        successful.add(BatchItemResult(input, result.uri, result.originalBytes, result.compressedBytes))
+                                        successful.add(BatchItemResult(index + 1, input, result.uri, result.originalBytes, result.compressedBytes))
                                         historyStore.add(
                                             HistoryEntry(
                                                 result.uri.toString(),
@@ -267,7 +268,7 @@ fun MainScreen() {
                         HorizontalDivider()
                         results.forEachIndexed { index, item ->
                             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("Image ${index + 1}", fontWeight = FontWeight.SemiBold)
+                                Text("Image ${item.position}", fontWeight = FontWeight.SemiBold)
                                 Text("${CompressionMath.formatBytes(item.originalBytes)} → ${CompressionMath.formatBytes(item.compressedBytes)}")
                                 Text(
                                     "Saved ${CompressionMath.savedPercent(item.originalBytes, item.compressedBytes)}%",
