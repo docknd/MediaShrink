@@ -42,6 +42,8 @@ This file records the agreed DOCKND MediaShrink roadmap. Earlier versions are cu
 - User-controlled batch cancellation added during final development.
 
 ## 2.0 — Final validation candidate
+- Correct EXIF orientation handling when an image does not require resizing.
+- Align Gradle version metadata and in-app version label at 2.0 (versionCode 9).
 - Run the full GitHub Actions unit-test and debug-APK build.
 - Verify the APK artifact exists and can be retrieved.
 - Resolve any build or test failures.
