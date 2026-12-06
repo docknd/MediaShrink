@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 data class CompressionResult(val uri: Uri, val originalBytes: Long, val compressedBytes: Long, val width: Int, val height: Int)
 
 class ImageCompressor(private val context: Context) {
-    fun compress(source: Uri, quality: Int, maxDimension: Int, onProgress: (String) -> Unit = {}): CompressionResult {
+    suspend fun compress(source: Uri, quality: Int, maxDimension: Int, onProgress: suspend (String) -> Unit = {}): CompressionResult {
         require(quality in 10..100)
         require(maxDimension in 256..8192)
         val resolver=context.contentResolver
