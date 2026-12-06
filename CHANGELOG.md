@@ -39,19 +39,34 @@ This file records the agreed DOCKND MediaShrink roadmap. Earlier versions are cu
 - Accessibility descriptions for key controls.
 - Handle coroutine cancellation without swallowing cancellation exceptions.
 - Tablet and smaller-screen layout improvements.
-- User-controlled batch cancellation added during final development.
+- User-controlled batch cancellation.
 
 ## 2.0 — Final validation candidate
 - Correct EXIF orientation handling when an image does not require resizing.
 - Align Gradle version metadata and in-app version label at 2.0 (versionCode 9).
 - Run the full GitHub Actions unit-test and debug-APK build.
 - Verify the APK artifact exists and can be retrieved.
-- Resolve any build or test failures.
-- Review app permissions, privacy behaviour, image processing, batch handling, history and sharing.
-- Prepare one final debug-signed APK for the user's single final device installation.
+- Resolve the build and test failures encountered during validation.
+- Review source code for permissions, privacy behaviour, image processing, batch handling, history and sharing.
 
-### Signing and release boundary
+## Verification record — 6 December 2026
+
+- Commit: `6cc02dabc955d5e84899a0b133e2ccc743e31f4d`.
+- GitHub Actions run: [47676394869](https://github.com/docknd/MediaShrink/actions/runs/47676394869).
+- CI result: **success**; Gradle test/build step and artifact upload both completed successfully.
+- Artifact: `MediaShrink-debug`; downloaded ZIP contained `app-debug.apk` (11,833,602 bytes).
+- APK file identification: verified as an Android package.
+- Signing: debug signing identity; this is not a production release.
+- Physical-device testing: **not yet verified**. A successful CI build does not prove the app has been tested on the user's Android device.
+
+## Signing and release boundary
+
 The user chose to defer a dedicated release keystore for MediaShrink. Development and CI therefore use Android's debug signing identity. A debug APK is suitable for testing, not a production Play Store release. A future production release must be signed with a separately protected, persistent MediaShrink release key; it must not replace the signing identity of an already-published app.
 
-### Verification status
-A roadmap item is not considered verified merely because it is documented. CI results and device-test results must be recorded separately. The 2.0 candidate is not complete until the final workflow run succeeds and the APK artifact is available.
+## Remaining 2.0 acceptance checks
+
+- Install and launch the single candidate APK on a physical Android phone/tablet.
+- Confirm the launcher icon and splash screen display correctly.
+- Exercise photo picking, JPEG/PNG/WebP output, EXIF orientation, batch success/failure, cancellation, before/after preview, sharing and history.
+- Check large images, storage behaviour and smaller-screen/tablet layouts.
+- Record any device-specific defects, fix them, and rerun CI before declaring 2.0 fully complete.
