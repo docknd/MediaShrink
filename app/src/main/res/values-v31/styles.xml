@@ -3,6 +3,5 @@
         <item name="android:windowSplashScreenBackground">#101827</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="android:windowSplashScreenAnimationDuration">350</item>
-        <item name="android:postSplashScreenTheme">@style/Theme.MediaShrink</item>
     </style>
 </resources>
