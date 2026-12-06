@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,6 +34,7 @@ import com.docknd.mediashrink.compression.ImageCompressor
 import com.docknd.mediashrink.compression.OutputFormat
 import com.docknd.mediashrink.data.HistoryEntry
 import com.docknd.mediashrink.data.HistoryStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -166,6 +169,7 @@ fun MainScreen() {
                 Text(if (outputFormat == OutputFormat.PNG) "PNG selected • lossless output" else "Quality: $quality%", fontWeight = FontWeight.SemiBold)
                 Slider(
                     value = quality.toFloat(),
+                    modifier = Modifier.semantics { contentDescription = "Image compression quality" },
                     onValueChange = { quality = it.toInt() },
                     onValueChangeFinished = { preferences.edit().putInt("quality", quality).apply() },
                     valueRange = 10f..100f,
@@ -174,6 +178,7 @@ fun MainScreen() {
                 Text("Maximum image dimension: $maxDimension px", fontWeight = FontWeight.SemiBold)
                 Slider(
                     value = maxDimension.toFloat(),
+                    modifier = Modifier.semantics { contentDescription = "Maximum output image dimension" },
                     onValueChange = { maxDimension = (it.toInt() / 64) * 64 },
                     onValueChangeFinished = { preferences.edit().putInt("max_dimension", maxDimension).apply() },
                     valueRange = 640f..4096f,
@@ -227,6 +232,8 @@ fun MainScreen() {
                                                 result.mimeType
                                             )
                                         )
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
                                     } catch (error: Exception) {
                                         unsuccessful.add(
                                             BatchItemFailure(index + 1, error.message ?: "Could not compress this image.")
