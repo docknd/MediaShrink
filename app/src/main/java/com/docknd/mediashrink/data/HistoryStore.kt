@@ -8,7 +8,8 @@ data class HistoryEntry(
     val uri: String,
     val originalBytes: Long,
     val compressedBytes: Long,
-    val createdAt: Long
+    val createdAt: Long,
+    val mimeType: String = "image/jpeg"
 )
 
 class HistoryStore(context: Context) {
@@ -24,7 +25,10 @@ class HistoryStore(context: Context) {
                     uri = item.optString("uri"),
                     originalBytes = item.optLong("original"),
                     compressedBytes = item.optLong("compressed"),
-                    createdAt = item.optLong("created")
+                    createdAt = item.optLong("created"),
+                    mimeType = item.optString("mimeType", "image/jpeg").takeIf {
+                        it in setOf("image/jpeg", "image/png", "image/webp")
+                    } ?: "image/jpeg"
                 ).takeIf { it.uri.isNotBlank() }
             }
         }.getOrDefault(emptyList())
@@ -39,6 +43,7 @@ class HistoryStore(context: Context) {
                 put("original", it.originalBytes)
                 put("compressed", it.compressedBytes)
                 put("created", it.createdAt)
+                put("mimeType", it.mimeType)
             })
         }
         preferences.edit().putString("entries", array.toString()).apply()
