@@ -4,7 +4,7 @@
 
 MediaShrink creates a smaller copy of a selected photo and keeps the original untouched.
 
-## Version 1.4 features
+## Version 1.5 features
 - Native Kotlin, Jetpack Compose and Material 3 interface
 - Adaptive Android launcher icon
 - Android Photo Picker; no broad photo-library permission
@@ -15,7 +15,7 @@ MediaShrink creates a smaller copy of a selected photo and keeps the original un
 - Small file, Balanced, and High quality presets
 - Adjustable maximum output dimension, saved locally
 - Before-and-after preview for the first successfully compressed image
-- Open, share, and view each compressed batch result
+- Open, share, and view each compressed batch result\n- Share all successful images from a batch in one multi-image share action
 - Preferred quality and output format saved locally on the device
 - Adjustable downscaling limit (640–4096 pixels)
 - EXIF orientation handling, including mirrored orientations
