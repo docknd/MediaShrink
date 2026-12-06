@@ -35,7 +35,18 @@ class HistoryStore(context: Context) {
     }
 
     fun add(entry: HistoryEntry) {
-        val entries = (listOf(entry) + load()).take(20)
+        save((listOf(entry) + load()).take(20))
+    }
+
+    fun remove(uri: String) {
+        save(load().filterNot { it.uri == uri })
+    }
+
+    fun clear() {
+        preferences.edit().remove("entries").apply()
+    }
+
+    private fun save(entries: List<HistoryEntry>) {
         val array = JSONArray()
         entries.forEach {
             array.put(JSONObject().apply {
@@ -47,9 +58,5 @@ class HistoryStore(context: Context) {
             })
         }
         preferences.edit().putString("entries", array.toString()).apply()
-    }
-
-    fun clear() {
-        preferences.edit().remove("entries").apply()
     }
 }
