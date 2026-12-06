@@ -4,6 +4,10 @@ on:
     branches: [main, "copilot/**"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
