@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.docknd.mediashrink.compression.CompressionMath
 import com.docknd.mediashrink.compression.ImageCompressor
+import com.docknd.mediashrink.compression.OutputFormat
 import com.docknd.mediashrink.data.HistoryEntry
 import com.docknd.mediashrink.data.HistoryStore
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +42,8 @@ private data class BatchItemResult(
     val sourceUri: Uri,
     val outputUri: Uri,
     val originalBytes: Long,
-    val compressedBytes: Long
+    val compressedBytes: Long,
+    val mimeType: String
 )
 
 private data class BatchItemFailure(
@@ -61,6 +63,7 @@ fun MainScreen() {
     var comparisonOutput by remember { mutableStateOf<Bitmap?>(null) }
     var quality by remember { mutableIntStateOf(preferences.getInt("quality", 80).coerceIn(10, 100)) }
     var maxDimension by remember { mutableIntStateOf(preferences.getInt("max_dimension", 2560).coerceIn(640, 4096)) }
+    var outputFormat by remember { mutableStateOf(runCatching { OutputFormat.valueOf(preferences.getString("format", "JPEG") ?: "JPEG") }.getOrDefault(OutputFormat.JPEG)) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Choose up to 50 photos to compress together.") }
     var completed by remember { mutableIntStateOf(0) }
@@ -152,7 +155,14 @@ fun MainScreen() {
                         enabled = !busy
                     )
                 }
-                Text("JPEG quality: $quality%", fontWeight = FontWeight.SemiBold)
+                Text("OUTPUT FORMAT", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutputFormat.entries.forEach { format ->
+                        FilterChip(selected = outputFormat == format, onClick = { outputFormat = format; preferences.edit().putString("format", format.name).apply() }, label = { Text(format.label) }, enabled = !busy)
+                    }
+                }
+                Text(if (outputFormat == OutputFormat.PNG) "PNG keeps transparent areas; quality is not adjustable for PNG." else if (outputFormat == OutputFormat.WEBP) "WebP uses lossless encoding for transparent images on Android 11 and newer." else "JPEG is widely compatible and flattens transparent areas.", style = MaterialTheme.typography.bodySmall)
+                Text(if (outputFormat == OutputFormat.PNG) "PNG selected • lossless output" else "Quality: $quality%", fontWeight = FontWeight.SemiBold)
                 Slider(
                     value = quality.toFloat(),
                     onValueChange = { quality = it.toInt() },
@@ -184,6 +194,7 @@ fun MainScreen() {
                         if (inputs.isEmpty()) return@Button
                         val selectedQuality = quality
                         val selectedMaxDimension = maxDimension
+                        val selectedFormat = outputFormat
                         busy = true
                         completed = 0
                         results = emptyList()
@@ -199,13 +210,13 @@ fun MainScreen() {
                                     status = "Compressing image ${index + 1} of ${inputs.size}…"
                                     try {
                                         val result = withContext(Dispatchers.IO) {
-                                            ImageCompressor(context).compress(input, selectedQuality, selectedMaxDimension) { message ->
+                                            ImageCompressor(context).compress(input, selectedQuality, selectedMaxDimension, selectedFormat) { message ->
                                                 withContext(Dispatchers.Main) {
                                                     status = "Image ${index + 1} of ${inputs.size}: $message"
                                                 }
                                             }
                                         }
-                                        successful.add(BatchItemResult(index + 1, input, result.uri, result.originalBytes, result.compressedBytes))
+                                        successful.add(BatchItemResult(index + 1, input, result.uri, result.originalBytes, result.compressedBytes, result.mimeType))
                                         historyStore.add(
                                             HistoryEntry(
                                                 result.uri.toString(),
@@ -276,8 +287,8 @@ fun MainScreen() {
                                     style = MaterialTheme.typography.labelSmall
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { shareImage(context, item.outputUri) }) { Text("Share") }
-                                    OutlinedButton(onClick = { viewImage(context, item.outputUri) }) { Text("View") }
+                                    OutlinedButton(onClick = { shareImage(context, item.outputUri, item.mimeType) }) { Text("Share") }
+                                    OutlinedButton(onClick = { viewImage(context, item.outputUri, item.mimeType) }) { Text("View") }
                                 }
                             }
                             if (index != results.lastIndex) HorizontalDivider()
@@ -318,7 +329,7 @@ fun MainScreen() {
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.labelSmall
                             )
-                            TextButton(onClick = { viewImage(context, Uri.parse(entry.uri)) }) {
+                            TextButton(onClick = { viewImage(context, Uri.parse(entry.uri), entry.mimeType) }) {
                                 Text("Open compressed image")
                             }
                         }
@@ -335,22 +346,22 @@ fun MainScreen() {
                 Text("Original files are never overwritten. JPEG output flattens transparency.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        Text("MediaShrink 1.3 • DOCKND", style = MaterialTheme.typography.labelSmall)
+        Text("MediaShrink 1.4 • DOCKND", style = MaterialTheme.typography.labelSmall)
     }
 }
 
-private fun shareImage(context: Context, uri: Uri) {
+private fun shareImage(context: Context, uri: Uri, mimeType: String) {
     val send = Intent(Intent.ACTION_SEND).apply {
-        type = "image/jpeg"
+        type = mimeType
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(send, "Share compressed image"))
 }
 
-private fun viewImage(context: Context, uri: Uri) {
+private fun viewImage(context: Context, uri: Uri, mimeType: String) {
     val view = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, "image/jpeg")
+        setDataAndType(uri, mimeType)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     runCatching { context.startActivity(view) }.onFailure {
