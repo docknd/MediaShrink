@@ -36,6 +36,7 @@ class ImageCompressor(private val context: Context) {
         try {
             onProgress("Preparing image")
             oriented = applyExifOrientation(source, decoded)
+            output = oriented
             val scale = minOf(1f, maxDimension.toFloat() / max(oriented.width, oriented.height))
             if (scale < 1f) output = Bitmap.createScaledBitmap(oriented, (oriented.width * scale).roundToInt().coerceAtLeast(1), (oriented.height * scale).roundToInt().coerceAtLeast(1), true)
             val values = ContentValues().apply {
