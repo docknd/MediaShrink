@@ -46,10 +46,11 @@ class ImageCompressor(private val context: Context) {
             val destination = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: throw IOException("Could not create the compressed image.")
             try {
                 onProgress("Compressing image")
+                @Suppress("DEPRECATION")
                 val compressFormat = when (format) {
                     OutputFormat.JPEG -> Bitmap.CompressFormat.JPEG
                     OutputFormat.PNG -> Bitmap.CompressFormat.PNG
-                    OutputFormat.WEBP -> if (Build.VERSION.SDK_INT >= 30) { if (output.hasAlpha()) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP_LOSSY } else { @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP }
+                    OutputFormat.WEBP -> if (Build.VERSION.SDK_INT >= 30) { if (output.hasAlpha()) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP_LOSSY } else Bitmap.CompressFormat.WEBP
                 }
                 val ok = resolver.openOutputStream(destination, "w")?.use { output.compress(compressFormat, quality, it) } ?: false
                 if (!ok) throw IOException("Image compression failed.")
