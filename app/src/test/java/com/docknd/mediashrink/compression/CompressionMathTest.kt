@@ -19,6 +19,15 @@ class CompressionMathTest {
         assertEquals(100, CompressionMath.savedPercent(100L, 0L))
     }
 
+    @Test fun outputFormatsHaveMatchingExtensionsAndMimeTypes() {
+        assertEquals("jpg", OutputFormat.JPEG.extension)
+        assertEquals("image/jpeg", OutputFormat.JPEG.mimeType)
+        assertEquals("png", OutputFormat.PNG.extension)
+        assertEquals("image/png", OutputFormat.PNG.mimeType)
+        assertEquals("webp", OutputFormat.WEBP.extension)
+        assertEquals("image/webp", OutputFormat.WEBP.mimeType)
+    }
+
     @Test fun formatsByteSizes() {
         assertEquals("512 B", CompressionMath.formatBytes(512L))
         assertEquals("1.0 KB", CompressionMath.formatBytes(1_024L))
