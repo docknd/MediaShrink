@@ -1,5 +1,6 @@
 package com.docknd.mediashrink.ui
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -272,6 +273,7 @@ fun MainScreen() {
                     if (results.isNotEmpty()) {
                         Text("Original total: ${CompressionMath.formatBytes(totalOriginal)}")
                         Text("Compressed total: ${CompressionMath.formatBytes(totalCompressed)}")
+                        OutlinedButton(onClick = { shareImages(context, results.map { it.outputUri }, results.map { it.mimeType }.distinct().singleOrNull() ?: "image/*") }, modifier = Modifier.fillMaxWidth()) { Text("Share all ${results.size} compressed images") }
                         Text(
                             "Total saved: ${CompressionMath.formatBytes(totalSaved)} " +
                                 "(${CompressionMath.savedPercent(totalOriginal, totalCompressed)}%)",
@@ -344,11 +346,25 @@ fun MainScreen() {
                 Text("PRIVACY & SETTINGS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("Preferred quality: $quality% • Maximum dimension: $maxDimension px (saved on this device)")
                 Text("Select up to 50 images per batch. Use presets or tune quality and resize limits. Images are processed locally; nothing is uploaded.")
-                Text("Original files are never overwritten. JPEG output flattens transparency.", style = MaterialTheme.typography.bodySmall)
+                Text("Original files are never overwritten. PNG and WebP can preserve transparency; JPEG flattens it.", style = MaterialTheme.typography.bodySmall)
             }
         }
         Text("MediaShrink 1.4 • DOCKND", style = MaterialTheme.typography.labelSmall)
     }
+}
+
+private fun shareImages(context: Context, uris: List<Uri>, mimeType: String) {
+    if (uris.isEmpty()) return
+    val streams = ArrayList<Uri>(uris)
+    val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+        type = mimeType
+        putParcelableArrayListExtra(Intent.EXTRA_STREAM, streams)
+        clipData = ClipData.newUri(context.contentResolver, "Compressed images", uris.first()).apply {
+            uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+        }
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, "Share compressed images"))
 }
 
 private fun shareImage(context: Context, uri: Uri, mimeType: String) {
