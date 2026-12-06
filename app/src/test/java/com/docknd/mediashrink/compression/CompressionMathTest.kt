@@ -8,6 +8,8 @@ class CompressionMathTest {
         assertEquals(600L, CompressionMath.savedBytes(1_000L, 400L))
         assertEquals(0L, CompressionMath.savedBytes(400L, 1_000L))
         assertEquals(0L, CompressionMath.savedBytes(-1L, 10L))
+        assertEquals(0L, CompressionMath.savedBytes(100L, -1L))
+        assertEquals(0L, CompressionMath.savedBytes(Long.MIN_VALUE, Long.MAX_VALUE))
     }
 
     @Test fun percentageHandlesNormalAndInvalidInputs() {
@@ -16,6 +18,7 @@ class CompressionMathTest {
         assertEquals(0, CompressionMath.savedPercent(-1L, 400L))
         assertEquals(0, CompressionMath.savedPercent(400L, 500L))
         assertEquals(0, CompressionMath.savedPercent(400L, 400L))
+        assertEquals(0, CompressionMath.savedPercent(100L, -1L))
         assertEquals(100, CompressionMath.savedPercent(100L, 0L))
     }
 
