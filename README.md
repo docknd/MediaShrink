@@ -4,7 +4,7 @@
 
 MediaShrink creates a smaller copy of a selected photo and keeps the original untouched.
 
-## Version 1.7 features
+## Version 2.0 candidate features
 - Native Kotlin, Jetpack Compose and Material 3 interface
 - Adaptive Android launcher icon
 - Android Photo Picker; no broad photo-library permission
@@ -48,5 +48,5 @@ Image processing is performed locally. The app does not request broad storage pe
 ## Known limitations
 - JPEG output flattens transparent source images; choose PNG or WebP when transparency must be retained. PNG is lossless and does not use the quality slider.
 - History thumbnails are generated locally from the saved compressed images. Removing an entry only removes its history record; it does not delete the saved image.
-- A broader accessibility review and real-device compatibility checks across Android versions remain before a public production release.
-- CI passing does not replace testing on physical Android devices. The 1.7 debug build passed GitHub Actions; a production release has not yet been prepared.
+- The 2.0 candidate includes an EXIF-orientation correction so images are correctly oriented even when no resizing is required. Real-device compatibility checks and a broader accessibility review remain before a public production release.
+- CI passing does not replace testing on physical Android devices. The 1.7 debug build passed GitHub Actions. The 2.0 candidate is undergoing a fresh CI run; a production release has not yet been prepared.
