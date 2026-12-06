@@ -318,7 +318,8 @@ fun MainScreen() {
                 } else {
                     history.take(10).forEach { entry ->
                         HorizontalDivider()
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            HistoryThumbnail(Uri.parse(entry.uri))
                             Text(
                                 DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(entry.createdAt)),
                                 style = MaterialTheme.typography.labelMedium
@@ -332,8 +333,9 @@ fun MainScreen() {
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.labelSmall
                             )
-                            TextButton(onClick = { viewImage(context, Uri.parse(entry.uri), entry.mimeType) }) {
-                                Text("Open compressed image")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { viewImage(context, Uri.parse(entry.uri), entry.mimeType) }) { Text("Open") }
+                                TextButton(onClick = { historyStore.remove(entry.uri); history = historyStore.load() }, enabled = !busy) { Text("Remove from history") }
                             }
                         }
                     }
@@ -386,14 +388,28 @@ private fun viewImage(context: Context, uri: Uri, mimeType: String) {
     }
 }
 
-private fun decodePreview(context: Context, uri: Uri): Bitmap? {
+@Composable
+private fun HistoryThumbnail(uri: Uri) {
+    val context = LocalContext.current
+    var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(uri) {
+        bitmap = withContext(Dispatchers.IO) { decodePreview(context, uri, 160) }
+    }
+    bitmap?.let {
+        Image(bitmap = it.asImageBitmap(), contentDescription = "Compressed image history thumbnail", modifier = Modifier.size(76.dp), contentScale = ContentScale.Crop)
+    } ?: Box(Modifier.size(76.dp).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        Text("Preview", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+private fun decodePreview(context: Context, uri: Uri, maxDimension: Int = 1200): Bitmap? {
     return runCatching {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
-        while (bounds.outWidth / sample > 1200 || bounds.outHeight / sample > 1200) sample *= 2
+        while (bounds.outWidth / sample > maxDimension || bounds.outHeight / sample > maxDimension) sample *= 2
         resolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         }
