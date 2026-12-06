@@ -37,6 +37,7 @@ import com.docknd.mediashrink.data.HistoryStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
@@ -69,6 +70,7 @@ fun MainScreen() {
     var maxDimension by remember { mutableIntStateOf(preferences.getInt("max_dimension", 2560).coerceIn(640, 4096)) }
     var outputFormat by remember { mutableStateOf(runCatching { OutputFormat.valueOf(preferences.getString("format", "JPEG") ?: "JPEG") }.getOrDefault(OutputFormat.JPEG)) }
     var busy by remember { mutableStateOf(false) }
+    var compressionJob by remember { mutableStateOf<Job?>(null) }
     var status by remember { mutableStateOf("Choose up to 50 photos to compress together.") }
     var completed by remember { mutableIntStateOf(0) }
     var results by remember { mutableStateOf<List<BatchItemResult>>(emptyList()) }
@@ -208,7 +210,7 @@ fun MainScreen() {
                         comparisonSource = null
                         comparisonOutput = null
                         status = "Preparing batch…"
-                        scope.launch {
+                        compressionJob = scope.launch {
                             val successful = mutableListOf<BatchItemResult>()
                             val unsuccessful = mutableListOf<BatchItemFailure>()
                             try {
@@ -245,8 +247,12 @@ fun MainScreen() {
                                     history = historyStore.load()
                                 }
                                 status = "Finished: ${successful.size} compressed, ${unsuccessful.size} failed."
+                            } catch (cancelled: CancellationException) {
+                                status = "Batch cancelled. ${successful.size} image(s) were completed before cancellation."
+                                throw cancelled
                             } finally {
                                 busy = false
+                                compressionJob = null
                             }
                         }
                     },
@@ -255,6 +261,12 @@ fun MainScreen() {
                 ) {
                     if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Text(if (selected.size > 1) "Compress ${selected.size} photos" else "Compress image")
+                }
+                if (busy) {
+                    OutlinedButton(
+                        onClick = { compressionJob?.cancel() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Cancel batch") }
                 }
             }
         }
