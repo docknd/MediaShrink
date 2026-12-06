@@ -40,7 +40,7 @@ Requires JDK 17 and Android SDK 36.
 gradle testDebugUnitTest assembleDebug
 ```
 
-GitHub Actions runs unit tests and assembles a debug APK artifact. A debug APK is for testing, not a signed production release.
+GitHub Actions runs unit tests and assembles a debug APK artifact. The debug APK is intended for testing and uses Android's debug signing identity. Production release signing is deliberately deferred; no keystore or signing secrets are required for development or CI.
 
 ## Privacy
 Image processing is performed locally. The app does not request broad storage permissions and never overwrites source images. Compression history and quality preference are stored in private app preferences on the device.
@@ -49,19 +49,4 @@ Image processing is performed locally. The app does not request broad storage pe
 - JPEG output flattens transparent source images; choose PNG or WebP when transparency must be retained. PNG is lossless and does not use the quality slider.
 - History thumbnails are generated locally from the saved compressed images. Removing an entry only removes its history record; it does not delete the saved image.
 - A broader accessibility review and real-device compatibility checks across Android versions remain before a public production release.
-- CI passing does not replace testing on physical Android devices. The 1.7 debug build passed GitHub Actions; a signed 2.0 production release has not yet been produced.
-
-
-## Production signing (2.0 release preparation)
-
-The release build is configured to use a private Android signing keystore supplied through environment variables. Never commit a keystore, passwords, or signing credentials to this repository.
-
-For GitHub Actions, add these repository Actions secrets:
-- `ANDROID_KEYSTORE_BASE64`: the keystore file encoded as Base64
-- `ANDROID_KEYSTORE_PASSWORD`: keystore password
-- `ANDROID_KEY_ALIAS`: key alias
-- `ANDROID_KEY_PASSWORD`: key password
-
-The release workflow will skip signing when these secrets are not configured. Once configured, it can build a signed APK and Android App Bundle. Keep a secure offline backup of the keystore and passwords: losing the signing key can prevent updates to an already-published app.
-
-The current 1.7 CI artifact is a debug APK and is not the production release.
+- CI passing does not replace testing on physical Android devices. The 1.7 debug build passed GitHub Actions; a production release has not yet been prepared.
