@@ -55,6 +55,7 @@ fun MainScreen() {
     var selected by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var quality by remember { mutableIntStateOf(preferences.getInt("quality", 80).coerceIn(10, 100)) }
+    var maxDimension by remember { mutableIntStateOf(preferences.getInt("max_dimension", 2560).coerceIn(640, 4096)) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Choose up to 50 photos to compress together.") }
     var completed by remember { mutableIntStateOf(0) }
@@ -114,6 +115,27 @@ fun MainScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (selected.isEmpty()) "Choose photos" else "Change selected photos") }
 
+                Text("QUICK PRESETS", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = quality == 60 && maxDimension == 1600,
+                        onClick = { quality = 60; maxDimension = 1600; preferences.edit().putInt("quality", 60).putInt("max_dimension", 1600).apply() },
+                        label = { Text("Small file") },
+                        enabled = !busy
+                    )
+                    FilterChip(
+                        selected = quality == 80 && maxDimension == 2560,
+                        onClick = { quality = 80; maxDimension = 2560; preferences.edit().putInt("quality", 80).putInt("max_dimension", 2560).apply() },
+                        label = { Text("Balanced") },
+                        enabled = !busy
+                    )
+                    FilterChip(
+                        selected = quality == 92 && maxDimension == 3840,
+                        onClick = { quality = 92; maxDimension = 3840; preferences.edit().putInt("quality", 92).putInt("max_dimension", 3840).apply() },
+                        label = { Text("High quality") },
+                        enabled = !busy
+                    )
+                }
                 Text("JPEG quality: $quality%", fontWeight = FontWeight.SemiBold)
                 Slider(
                     value = quality.toFloat(),
@@ -122,7 +144,15 @@ fun MainScreen() {
                     valueRange = 10f..100f,
                     enabled = !busy
                 )
-                Text("Maximum output dimension: 2560 px", style = MaterialTheme.typography.bodySmall)
+                Text("Maximum image dimension: $maxDimension px", fontWeight = FontWeight.SemiBold)
+                Slider(
+                    value = maxDimension.toFloat(),
+                    onValueChange = { maxDimension = (it.toInt() / 64) * 64 },
+                    onValueChangeFinished = { preferences.edit().putInt("max_dimension", maxDimension).apply() },
+                    valueRange = 640f..4096f,
+                    enabled = !busy
+                )
+                Text("Resize limit is applied to the longest side. Original proportions are preserved.", style = MaterialTheme.typography.bodySmall)
 
                 if (busy) {
                     LinearProgressIndicator(
@@ -137,6 +167,7 @@ fun MainScreen() {
                         val inputs = selected.toList()
                         if (inputs.isEmpty()) return@Button
                         val selectedQuality = quality
+                        val selectedMaxDimension = maxDimension
                         busy = true
                         completed = 0
                         results = emptyList()
@@ -150,7 +181,7 @@ fun MainScreen() {
                                     status = "Compressing image ${index + 1} of ${inputs.size}…"
                                     try {
                                         val result = withContext(Dispatchers.IO) {
-                                            ImageCompressor(context).compress(input, selectedQuality, 2560) { message ->
+                                            ImageCompressor(context).compress(input, selectedQuality, selectedMaxDimension) { message ->
                                                 withContext(Dispatchers.Main) {
                                                     status = "Image ${index + 1} of ${inputs.size}: $message"
                                                 }
@@ -256,6 +287,9 @@ fun MainScreen() {
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.labelSmall
                             )
+                            TextButton(onClick = { viewImage(context, Uri.parse(entry.uri)) }) {
+                                Text("Open compressed image")
+                            }
                         }
                     }
                 }
@@ -265,12 +299,12 @@ fun MainScreen() {
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("PRIVACY & SETTINGS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Preferred quality: $quality% (saved on this device)")
-                Text("Select up to 50 images per batch. Images are processed locally; nothing is uploaded.")
+                Text("Preferred quality: $quality% • Maximum dimension: $maxDimension px (saved on this device)")
+                Text("Select up to 50 images per batch. Use presets or tune quality and resize limits. Images are processed locally; nothing is uploaded.")
                 Text("Original files are never overwritten. JPEG output flattens transparency.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        Text("MediaShrink 1.1 • DOCKND", style = MaterialTheme.typography.labelSmall)
+        Text("MediaShrink 1.2 • DOCKND", style = MaterialTheme.typography.labelSmall)
     }
 }
 
