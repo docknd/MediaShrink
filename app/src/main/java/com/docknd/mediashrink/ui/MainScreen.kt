@@ -13,6 +13,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -36,6 +37,7 @@ import java.text.DateFormat
 import java.util.Date
 
 private data class BatchItemResult(
+    val sourceUri: Uri,
     val outputUri: Uri,
     val originalBytes: Long,
     val compressedBytes: Long
@@ -54,6 +56,8 @@ fun MainScreen() {
     val historyStore = remember { HistoryStore(context) }
     var selected by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
+    var comparisonSource by remember { mutableStateOf<Bitmap?>(null) }
+    var comparisonOutput by remember { mutableStateOf<Bitmap?>(null) }
     var quality by remember { mutableIntStateOf(preferences.getInt("quality", 80).coerceIn(10, 100)) }
     var maxDimension by remember { mutableIntStateOf(preferences.getInt("max_dimension", 2560).coerceIn(640, 4096)) }
     var busy by remember { mutableStateOf(false) }
@@ -72,6 +76,15 @@ fun MainScreen() {
         completed = 0
         preview = null
         status = if (uris.isEmpty()) "No images selected." else "${uris.size} image(s) selected. Adjust quality and start the batch."
+    }
+
+    LaunchedEffect(results.firstOrNull()?.outputUri) {
+        val first = results.firstOrNull() ?: return@LaunchedEffect
+        val pair = withContext(Dispatchers.IO) {
+            decodePreview(context, first.sourceUri) to decodePreview(context, first.outputUri)
+        }
+        comparisonSource = pair.first
+        comparisonOutput = pair.second
     }
 
     LaunchedEffect(selected.firstOrNull()) {
@@ -116,7 +129,7 @@ fun MainScreen() {
                 ) { Text(if (selected.isEmpty()) "Choose photos" else "Change selected photos") }
 
                 Text("QUICK PRESETS", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(
                         selected = quality == 60 && maxDimension == 1600,
                         onClick = { quality = 60; maxDimension = 1600; preferences.edit().putInt("quality", 60).putInt("max_dimension", 1600).apply() },
@@ -187,7 +200,7 @@ fun MainScreen() {
                                                 }
                                             }
                                         }
-                                        successful.add(BatchItemResult(result.uri, result.originalBytes, result.compressedBytes))
+                                        successful.add(BatchItemResult(input, result.uri, result.originalBytes, result.compressedBytes))
                                         historyStore.add(
                                             HistoryEntry(
                                                 result.uri.toString(),
@@ -226,6 +239,19 @@ fun MainScreen() {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("BATCH RESULTS", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     Text("${results.size} successful • ${failures.size} failed")
+                    if (comparisonSource != null && comparisonOutput != null) {
+                        Text("BEFORE & AFTER", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Original", style = MaterialTheme.typography.labelMedium)
+                                Image(bitmap = comparisonSource!!.asImageBitmap(), contentDescription = "Original image before compression", modifier = Modifier.fillMaxWidth().height(130.dp), contentScale = ContentScale.Fit)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Compressed", style = MaterialTheme.typography.labelMedium)
+                                Image(bitmap = comparisonOutput!!.asImageBitmap(), contentDescription = "Compressed image after compression", modifier = Modifier.fillMaxWidth().height(130.dp), contentScale = ContentScale.Fit)
+                            }
+                        }
+                    }
                     if (results.isNotEmpty()) {
                         Text("Original total: ${CompressionMath.formatBytes(totalOriginal)}")
                         Text("Compressed total: ${CompressionMath.formatBytes(totalCompressed)}")
@@ -304,7 +330,7 @@ fun MainScreen() {
                 Text("Original files are never overwritten. JPEG output flattens transparency.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        Text("MediaShrink 1.2 • DOCKND", style = MaterialTheme.typography.labelSmall)
+        Text("MediaShrink 1.3 • DOCKND", style = MaterialTheme.typography.labelSmall)
     }
 }
 
