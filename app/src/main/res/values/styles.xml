@@ -6,4 +6,5 @@
         <item name="android:statusBarColor">#101827</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <style name="Theme.MediaShrink.Starting" parent="@style/Theme.MediaShrink" />
 </resources>
