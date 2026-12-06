@@ -35,33 +35,52 @@ import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
+private data class BatchItemResult(
+    val outputUri: Uri,
+    val originalBytes: Long,
+    val compressedBytes: Long
+)
+
+private data class BatchItemFailure(
+    val position: Int,
+    val message: String
+)
+
 @Composable
 fun MainScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val preferences = remember { context.getSharedPreferences("mediashrink_settings", Context.MODE_PRIVATE) }
     val historyStore = remember { HistoryStore(context) }
-    var selected by remember { mutableStateOf<Uri?>(null) }
+    var selected by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var quality by remember { mutableIntStateOf(preferences.getInt("quality", 80).coerceIn(10, 100)) }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Choose a photo to create a smaller copy.") }
-    var resultUri by remember { mutableStateOf<Uri?>(null) }
-    var originalSize by remember { mutableLongStateOf(0L) }
-    var compressedSize by remember { mutableLongStateOf(0L) }
+    var status by remember { mutableStateOf("Choose up to 50 photos to compress together.") }
+    var completed by remember { mutableIntStateOf(0) }
+    var results by remember { mutableStateOf<List<BatchItemResult>>(emptyList()) }
+    var failures by remember { mutableStateOf<List<BatchItemFailure>>(emptyList()) }
     var history by remember { mutableStateOf(historyStore.load()) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        selected = uri
-        resultUri = null
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(50)
+    ) { uris ->
+        selected = uris
+        results = emptyList()
+        failures = emptyList()
+        completed = 0
         preview = null
-        status = if (uri == null) "No image selected." else "Image selected. Adjust quality and compress."
+        status = if (uris.isEmpty()) "No images selected." else "${uris.size} image(s) selected. Adjust quality and start the batch."
     }
 
-    LaunchedEffect(selected) {
-        val uri = selected ?: return@LaunchedEffect
+    LaunchedEffect(selected.firstOrNull()) {
+        val uri = selected.firstOrNull() ?: return@LaunchedEffect
         preview = withContext(Dispatchers.IO) { decodePreview(context, uri) }
     }
+
+    val totalOriginal = results.sumOf { it.originalBytes }
+    val totalCompressed = results.sumOf { it.compressedBytes }
+    val totalSaved = CompressionMath.savedBytes(totalOriginal, totalCompressed)
 
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
@@ -71,22 +90,30 @@ fun MainScreen() {
         Text("DOCKND", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
         Text("MediaShrink", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         Text("Smaller images. Kept on your device.")
+
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("IMAGE COMPRESSION", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text("BATCH IMAGE COMPRESSION", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Text(status, style = MaterialTheme.typography.bodyLarge)
                 preview?.let {
                     Image(
                         bitmap = it.asImageBitmap(),
-                        contentDescription = "Selected image preview",
+                        contentDescription = "Preview of first selected image",
                         modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
                         contentScale = ContentScale.Fit
                     )
                 }
+                if (selected.isNotEmpty()) {
+                    Text("${selected.size} of 50 images selected", fontWeight = FontWeight.SemiBold)
+                }
                 OutlinedButton(
-                    onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    enabled = !busy
-                ) { Text(if (selected == null) "Choose image" else "Choose another") }
+                    onClick = {
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (selected.isEmpty()) "Choose photos" else "Change selected photos") }
+
                 Text("JPEG quality: $quality%", fontWeight = FontWeight.SemiBold)
                 Slider(
                     value = quality.toFloat(),
@@ -96,73 +123,106 @@ fun MainScreen() {
                     enabled = !busy
                 )
                 Text("Maximum output dimension: 2560 px", style = MaterialTheme.typography.bodySmall)
+
+                if (busy) {
+                    LinearProgressIndicator(
+                        progress = { if (selected.isEmpty()) 0f else completed.toFloat() / selected.size },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Completed $completed of ${selected.size}")
+                }
+
                 Button(
                     onClick = {
-                        val input = selected ?: return@Button
+                        val inputs = selected.toList()
+                        if (inputs.isEmpty()) return@Button
                         val selectedQuality = quality
                         busy = true
-                        status = "Starting compression…"
+                        completed = 0
+                        results = emptyList()
+                        failures = emptyList()
+                        status = "Preparing batch…"
                         scope.launch {
+                            val successful = mutableListOf<BatchItemResult>()
+                            val unsuccessful = mutableListOf<BatchItemFailure>()
                             try {
-                                val result = withContext(Dispatchers.IO) {
-                                    ImageCompressor(context).compress(input, selectedQuality, 2560) { message ->
-                                        withContext(Dispatchers.Main) { status = message }
+                                inputs.forEachIndexed { index, input ->
+                                    status = "Compressing image ${index + 1} of ${inputs.size}…"
+                                    try {
+                                        val result = withContext(Dispatchers.IO) {
+                                            ImageCompressor(context).compress(input, selectedQuality, 2560) { message ->
+                                                withContext(Dispatchers.Main) {
+                                                    status = "Image ${index + 1} of ${inputs.size}: $message"
+                                                }
+                                            }
+                                        }
+                                        successful.add(BatchItemResult(result.uri, result.originalBytes, result.compressedBytes))
+                                        historyStore.add(
+                                            HistoryEntry(
+                                                result.uri.toString(),
+                                                result.originalBytes,
+                                                result.compressedBytes,
+                                                System.currentTimeMillis()
+                                            )
+                                        )
+                                    } catch (error: Exception) {
+                                        unsuccessful.add(
+                                            BatchItemFailure(index + 1, error.message ?: "Could not compress this image.")
+                                        )
                                     }
+                                    completed = index + 1
+                                    results = successful.toList()
+                                    failures = unsuccessful.toList()
+                                    history = historyStore.load()
                                 }
-                                resultUri = result.uri
-                                originalSize = result.originalBytes
-                                compressedSize = result.compressedBytes
-                                status = "Compressed copy saved to Pictures/MediaShrink."
-                                val entry = HistoryEntry(result.uri.toString(), result.originalBytes, result.compressedBytes, System.currentTimeMillis())
-                                historyStore.add(entry)
-                                history = historyStore.load()
-                            } catch (error: Exception) {
-                                status = error.message ?: "Compression failed. Try another image."
+                                status = "Finished: ${successful.size} compressed, ${unsuccessful.size} failed."
                             } finally {
                                 busy = false
                             }
                         }
                     },
-                    enabled = selected != null && !busy,
+                    enabled = selected.isNotEmpty() && !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Text("Compress image")
+                    else Text(if (selected.size > 1) "Compress ${selected.size} photos" else "Compress image")
                 }
             }
         }
 
-        resultUri?.let { output ->
+        if (results.isNotEmpty() || failures.isNotEmpty()) {
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("YOUR RESULT", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    Text("Original: ${CompressionMath.formatBytes(originalSize)}")
-                    Text("Compressed: ${CompressionMath.formatBytes(compressedSize)}")
-                    Text(
-                        "Saved: ${CompressionMath.formatBytes(CompressionMath.savedBytes(originalSize, compressedSize))} " +
-                            "(${CompressionMath.savedPercent(originalSize, compressedSize)}%)"
-                    )
-                    if (compressedSize >= originalSize && originalSize > 0L) {
-                        Text("This image did not become smaller at the selected quality.", style = MaterialTheme.typography.bodySmall)
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("BATCH RESULTS", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("${results.size} successful • ${failures.size} failed")
+                    if (results.isNotEmpty()) {
+                        Text("Original total: ${CompressionMath.formatBytes(totalOriginal)}")
+                        Text("Compressed total: ${CompressionMath.formatBytes(totalCompressed)}")
+                        Text(
+                            "Total saved: ${CompressionMath.formatBytes(totalSaved)} " +
+                                "(${CompressionMath.savedPercent(totalOriginal, totalCompressed)}%)",
+                            fontWeight = FontWeight.Bold
+                        )
+                        HorizontalDivider()
+                        results.forEachIndexed { index, item ->
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("Image ${index + 1}", fontWeight = FontWeight.SemiBold)
+                                Text("${CompressionMath.formatBytes(item.originalBytes)} → ${CompressionMath.formatBytes(item.compressedBytes)}")
+                                Text(
+                                    "Saved ${CompressionMath.savedPercent(item.originalBytes, item.compressedBytes)}%",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { shareImage(context, item.outputUri) }) { Text("Share") }
+                                    OutlinedButton(onClick = { viewImage(context, item.outputUri) }) { Text("View") }
+                                }
+                            }
+                            if (index != results.lastIndex) HorizontalDivider()
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "image/jpeg"
-                                putExtra(Intent.EXTRA_STREAM, output)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            context.startActivity(Intent.createChooser(send, "Share compressed image"))
-                        }) { Text("Share") }
-                        OutlinedButton(onClick = {
-                            val view = Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(output, "image/jpeg")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            runCatching { context.startActivity(view) }.onFailure {
-                                Toast.makeText(context, "No image viewer found.", Toast.LENGTH_SHORT).show()
-                            }
-                        }) { Text("View") }
+                    failures.forEach { failure ->
+                        Text("Image ${failure.position} failed: ${failure.message}", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -175,7 +235,7 @@ fun MainScreen() {
                     TextButton(onClick = {
                         historyStore.clear()
                         history = emptyList()
-                    }, enabled = history.isNotEmpty()) { Text("Clear") }
+                    }, enabled = history.isNotEmpty() && !busy) { Text("Clear") }
                 }
                 if (history.isEmpty()) {
                     Text("Your recent compressions will appear here.", style = MaterialTheme.typography.bodySmall)
@@ -183,12 +243,19 @@ fun MainScreen() {
                     history.take(10).forEach { entry ->
                         HorizontalDivider()
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(entry.createdAt)),
-                                style = MaterialTheme.typography.labelMedium)
-                            Text("${CompressionMath.formatBytes(entry.originalBytes)} → ${CompressionMath.formatBytes(entry.compressedBytes)}",
-                                style = MaterialTheme.typography.bodyMedium)
-                            Text("Saved ${CompressionMath.savedPercent(entry.originalBytes, entry.compressedBytes)}%",
-                                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(entry.createdAt)),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Text(
+                                "${CompressionMath.formatBytes(entry.originalBytes)} → ${CompressionMath.formatBytes(entry.compressedBytes)}",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                "Saved ${CompressionMath.savedPercent(entry.originalBytes, entry.compressedBytes)}%",
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
                     }
                 }
@@ -199,11 +266,30 @@ fun MainScreen() {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("PRIVACY & SETTINGS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("Preferred quality: $quality% (saved on this device)")
-                Text("Images are processed locally. MediaShrink does not upload photos or require an account.")
+                Text("Select up to 50 images per batch. Images are processed locally; nothing is uploaded.")
                 Text("Original files are never overwritten. JPEG output flattens transparency.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        Text("MediaShrink 1.0 • DOCKND", style = MaterialTheme.typography.labelSmall)
+        Text("MediaShrink 1.1 • DOCKND", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+private fun shareImage(context: Context, uri: Uri) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "image/jpeg"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, "Share compressed image"))
+}
+
+private fun viewImage(context: Context, uri: Uri) {
+    val view = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "image/jpeg")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    runCatching { context.startActivity(view) }.onFailure {
+        Toast.makeText(context, "No image viewer found.", Toast.LENGTH_SHORT).show()
     }
 }
 
