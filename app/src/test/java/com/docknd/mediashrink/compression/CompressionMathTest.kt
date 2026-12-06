@@ -29,9 +29,13 @@ class CompressionMathTest {
     }
 
     @Test fun formatsByteSizes() {
+        assertEquals("0 B", CompressionMath.formatBytes(0L))
         assertEquals("512 B", CompressionMath.formatBytes(512L))
         assertEquals("1.0 KB", CompressionMath.formatBytes(1_024L))
         assertEquals("1.0 MB", CompressionMath.formatBytes(1_048_576L))
+        assertEquals("1.0 MB", CompressionMath.formatBytes(1_048_575L))
+        assertEquals("1.0 GB", CompressionMath.formatBytes(1_073_741_823L))
+        assertEquals("8.0 EB", CompressionMath.formatBytes(Long.MAX_VALUE))
         assertEquals("—", CompressionMath.formatBytes(-1L))
     }
 }
