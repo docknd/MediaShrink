@@ -358,7 +358,7 @@ fun MainScreen() {
                 Text("Original files are never overwritten. PNG and WebP can preserve transparency; JPEG flattens it.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        Text("MediaShrink 1.4 • DOCKND", style = MaterialTheme.typography.labelSmall)
+        Text("MediaShrink 1.7 • DOCKND", style = MaterialTheme.typography.labelSmall)
     }
 }
 
