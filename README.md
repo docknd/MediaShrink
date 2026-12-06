@@ -28,7 +28,7 @@ MediaShrink creates a smaller copy of a selected photo and keeps the original un
 - Share and view the compressed result
 - Scrollable layout for smaller displays
 - Accessibility descriptions for key controls
-- Batch cancellation is handled without swallowing coroutine cancellation
+- User-controlled batch cancellation; completed images are retained and the current batch stops at the next cancellation point without swallowing coroutine cancellation
 - Unit tests cover savings calculations and output-format file metadata
 - No account, cloud upload, ads, analytics SDK or paid API
 - Video compression is out of scope
