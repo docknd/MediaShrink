@@ -335,7 +335,7 @@ fun MainScreen() {
                 if (history.isEmpty()) {
                     Text("Your recent compressions will appear here.", style = MaterialTheme.typography.bodySmall)
                 } else {
-                    history.take(10).forEach { entry ->
+                    history.take(20).forEach { entry ->
                         HorizontalDivider()
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             HistoryThumbnail(Uri.parse(entry.uri))
